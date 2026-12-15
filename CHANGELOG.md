@@ -1,0 +1,43 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - 2026-12-15
+
+Written anew. The [README](README.md) lists every old call with its new one, under
+"Coming from version 1".
+
+### Changed
+
+- **A handle for each button**, set up by `pb_init()` with its pin, the level it has
+  while pressed, and its times. There is no `pb_config.h` any more.
+- **No timer of its own.** `pb_scan()` goes where you like: SysTick, any timer, or
+  the loop. Version 1 took over a timer, and needed Register Callbacks for it.
+- `pb_read()` gives one event of one button, and a long press comes while the
+  button is still held, not at its release.
+- The licence is Apache 2.0. It was GPL or commercial.
+
+### Added
+
+- `PB_EVENT_PRESS`, for a click of the buzzer as the button goes down.
+- `PB_EVENT_REPEAT`, for a value that counts on while a button is held.
+- `pb_is_pressed()`, for two buttons held together.
+- Unit tests, with CI on every commit.
+- `libnima.yml`, so [libNIMA](https://github.com/nimaltd/libNIMA) can install it.
+
+### Removed
+
+- `pb_config.h`, `pb_loop()`, `pb_clear()`, and the callbacks `pb_pressed_cb()`,
+  `pb_beep_on_cb()` and `pb_beep_off_cb()`.
+
+### Fixed
+
+- **A spike while a button was held ended the press.** Version 1 took one reading
+  at the idle level as the release, so noise from a relay could turn a long press
+  into a short one, or cut it in two. The pin now has to keep its level for 20 ms,
+  on the way up as on the way down.
+
+## [1.0.0] - 2025-10-21
+
+A timer scans every button of `pb_config.h`, with a beep on each press.

@@ -1,166 +1,317 @@
-# ⚡ Non-Blocking Push-Button Library for STM32  
+# 🔘 pb
 
-A lightweight and efficient **push-button driver** written in C for STM32 (HAL-based).  
+[![CI](https://github.com/nimaltd/pb/actions/workflows/ci.yml/badge.svg)](https://github.com/nimaltd/pb/actions/workflows/ci.yml)
+[![Stars](https://img.shields.io/github/stars/nimaltd/pb?style=social)](https://github.com/nimaltd/pb)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE.md)
 
-Unlike simple polling implementations, this library uses a **non-blocking, timer-driven approach**, allowing the CPU to continue other tasks.  
-It can run on **any GPIO pins** and supports multiple buttons (up to 31) simultaneously.  
+Push buttons on any GPIO pin, written in C for the STM32 HAL.
 
-The library is designed for:  
-
-- Projects where CPU blocking must be avoided  
-- Applications that require short and long press detection
-- Easy portability across STM32 families 
+Each button tells you when it is pressed, clicked, held long, and held longer still, with the bounce of its contact left out. It needs no timer of its own: SysTick, which every HAL project has, can look at the pins. It works on any STM32 family, bare metal or with any RTOS.
 
 ---
 
-## ✨ Features  
+## ✨ What you get
 
--  Multi-button support (`PB_CONFIG_COUNT`)  
--  Short and long press detection
--  Detect simultaneously pressed push-buttons
--  Event queue with configurable size (`PB_EVN_QUEUE_SIZE`)  
--  Optional callback on button events
--  Debouncing for all buttons
--  Non-blocking operation via timer interrupts
--  Support beep on press event
--  Fully STM32 HAL compatible  
--  Lightweight and modular design  
-
----
-
-## ⚙️ Installation  
-
-You can install in two ways:  
-
-### 1. Copy files directly  
-Add these files to your STM32 project:  
-- `pb.h`  
-- `pb.c`  
-- `pb_config.h`  
-
-### 2. STM32Cube Pack Installer
-Available in the official pack repo:  
-👉 [STM32-PACK](https://github.com/nimaltd/STM32-PACK)  (Not Ready)
+- Four events: `PRESS`, `CLICK`, `LONG` and `REPEAT`, the last for a value that counts on while a button is held
+- Debounced by time, so a bouncing contact and a spike of noise are no press
+- The times of `LONG` and `REPEAT` for each button, as you need them
+- Buttons to ground or to the supply
+- `pb_scan()` from an interrupt and `pb_read()` from the loop, with no lock between them
+- Nothing lost while the loop is busy for a moment: events wait for it
+- No configuration file. There is nothing to set
+- Small: 370 bytes of flash, and 44 bytes of RAM for each button
+- Unit tested on every commit, and run on a real board
 
 ---
 
-## 🔧 Configuration (`pb_config.h`)  
+## 📁 Layout
 
-Defines library parameters and timing values. 
-`PB_CONFIG` should be fill by your pins 
-
-```c
-/* Pin definitions */
-#define PB_CONFIG           {.gpio = KEY_DOWN_GPIO_Port,  .pin = KEY_DOWN_Pin}, \
-                            {.gpio = KEY_UP_GPIO_Port,    .pin = KEY_UP_Pin},   \
-                            {.gpio = KEY_ENTER_GPIO_Port, .pin = KEY_ENTER_Pin}
 ```
----
+src/    pb.h, pb.c, pb_version.h
+test/   host unit tests, run on a PC
+```
 
-## 🛠 CubeMX Setup  
+Installed into a project, the code keeps its `src/` folder, with the README, changelog and licence files around it. There is no `test/`: the section below about the tests refers to this repository, not to an installed copy.
 
-1. **GPIO Pins**  
-   - Configure button pins as **Input with Pull-Up** (idle-high buttons recommended).  
-
-2. **Timer**  
-   - Use **internal clock source**.  
-   - Set prescaler to get 1us tick. e.g. for 48Mhz bus, select 48-1.
-   - Enable **Timer NVIC interrupt**.
-   - In Project Manager → Code Generator, enable Generate Peripheral initialization as a pair ".c/.h" files per peripheral.
-   - In **Project Manager → Advanced Settings**, enable **Register Callback** for the timer.  
+`pb_version.h` is for code that needs to know the version: `#if PB_VERSION >= PB_VERSION_OF(2, 0, 0)`, or `PB_VERSION_STRING` to print it.
 
 ---
 
-## 🚀 Quick Start  
+## ⚙️ Installing it
 
-### Include header  
+[libNIMA](https://github.com/nimaltd/libNIMA) copies the library into your project and adds it to your CMake, STM32CubeIDE, Keil, IAR or Makefile project for you. Your project file is backed up first.
+
+Get it once per machine from [its releases page](https://github.com/nimaltd/libNIMA/releases/latest): the installer for Windows, macOS or Linux, which puts the `libnima` command on your PATH as well.
+
+Then, from the root of your STM32 project:
+
+```bash
+libnima nimaltd/pb
+```
+
+### From a downloaded zip
+
+Downloaded this repository with **Code**, **Download ZIP**? Give libNIMA the zip in place of `nimaltd/pb`, with no need to unpack it:
+
+```bash
+libnima D:/Downloads/pb-main.zip
+```
+
+Only the files the library needs are copied into your project, and the zip is left alone. An unpacked folder works the same way. [libNIMA's README](https://github.com/nimaltd/libNIMA#using-it) has every option, and how to install on a machine with no internet at all.
+
+### Updating, and pinning a version
+
+Run the same command again, and the code is replaced.
+
+By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit:
+
+```bash
+libnima nimaltd/pb --ref 0000000
+```
+
+### Or copy the files in by hand
+
+1. Copy `src/pb.h` and `src/pb_version.h` into your project's `Core/Inc`
+2. Copy `src/pb.c` into your project's `Core/Src`
+
+### Or add the whole repository to a CMake build
+
+If you keep this repository as a submodule rather than installing it:
+
+```cmake
+add_subdirectory(pb)
+target_link_libraries(${CMAKE_PROJECT_NAME} nimaltd::pb)
+
+# It is a static library, so it does not inherit your application's include paths
+# and defines, and it needs main.h and the HAL. A CubeMX project keeps them on the
+# stm32cubemx target.
+target_link_libraries(pb PRIVATE stm32cubemx)
+```
+
+The first `target_link_libraries` has no `PRIVATE` on purpose. CubeMX links your application without one, and CMake refuses to mix the two forms on one target.
+
+`libnima` avoids all of this: it writes an INTERFACE target instead, whose sources compile as part of your own target and inherit everything it has.
+
+---
+
+## 🔌 Wiring and CubeMX
+
+A button between the pin and ground is the usual way. In CubeMX, set the pin to **GPIO_Input** with **Pull-up**, and give it a name, such as `KEY_OK`. For a button to the supply, take **Pull-down**, and `GPIO_PIN_SET` in `pb_init()`.
+
+A long wire picks up noise, from a relay or a motor nearby. An external pull up of 4.7k makes it a lot quieter than the internal one of about 40k, and 100 nF from the pin to ground quieter still.
+
+---
+
+## 🚀 Getting started
+
+Each button gets a `pb_t`, and `pb_init()` with its pin:
+
 ```c
 #include "pb.h"
-```
 
-### 1️⃣ Normal Reading Mode 
-```c
+pb_t key_ok;
+
 int main(void)
 {
-    pb_evn_t pb_evn;
+    /* ... HAL init, MX_GPIO_Init() ... */
 
-    pb_init();
+    /* Pressed when low. LONG after 2 s, and no REPEAT. */
+    pb_init(&key_ok, KEY_OK_GPIO_Port, KEY_OK_Pin, GPIO_PIN_RESET, 2000, 0);
 
     while (1)
     {
-        pb_evn = pb_read(); // Get next event from queue
-        if (pb_evn.mask)
+        switch (pb_read(&key_ok))
         {
-            // 0x00000001 for short press, first key
-            // 0x00000002 for short press, second key
-            // 0x00000004 for short press, third key
-            // Handle button event manually
+        case PB_EVENT_CLICK:
+            /* A short press. */
+            break;
+        case PB_EVENT_LONG:
+            /* Held for 2 s, and still held. */
+            break;
+        default:
+            break;
         }
     }
 }
 ```
 
+Then something has to look at the pin every 1 to 10 ms, with `pb_scan()`. SysTick does it every 1 ms in any HAL project. In `stm32xxxx_it.c`, which CubeMX makes:
+
+```c
+/* USER CODE BEGIN Includes */
+#include "pb.h"
+extern pb_t key_ok;
+/* USER CODE END Includes */
+
+/* ... */
+
+void SysTick_Handler(void)
+{
+  /* USER CODE BEGIN SysTick_IRQn 0 */
+
+  /* USER CODE END SysTick_IRQn 0 */
+  HAL_IncTick();
+  /* USER CODE BEGIN SysTick_IRQn 1 */
+  pb_scan(&key_ok);
+  /* USER CODE END SysTick_IRQn 1 */
+}
+```
+
+It may come before `pb_init()`, as SysTick starts in `HAL_Init()`: a global `pb_t` that is not set up yet is left alone.
+
+A timer interrupt does as well, or the loop itself, with `pb_scan(&key_ok)` right before `pb_read(&key_ok)`. In the loop, no event is lost while it is busy, but a press that ends while it is busy for longer than a press lasts is: the loop has to come by every 10 ms. An interrupt sees every press, whatever the loop does.
+
+### The events
+
+| Event | When |
+|---|---|
+| `PB_EVENT_PRESS` | It has been pressed for 20 ms. The time for a click of the buzzer |
+| `PB_EVENT_CLICK` | It is let go before `long_ms` |
+| `PB_EVENT_LONG` | It has been held for `long_ms`. It comes once, while still held |
+| `PB_EVENT_REPEAT` | Still held, `repeat_ms` after the `LONG` or the last `REPEAT` |
+| `PB_EVENT_NONE` | Nothing new |
+
+Every press brings a `PRESS`, then either a `CLICK` or a `LONG`. Letting go after a `LONG` brings nothing.
+
+A `long_ms` of 0 makes every press a `CLICK`, however long. A `repeat_ms` of 0 gives the `LONG` alone.
+
+### A value that counts on while held
+
+With `pb_init(&key_up, KEY_UP_GPIO_Port, KEY_UP_Pin, GPIO_PIN_RESET, 1000, 100)`, a click counts one step. Held, it goes on after 1 s by itself, 10 steps a second:
+
+```c
+switch (pb_read(&key_up))
+{
+case PB_EVENT_CLICK:
+case PB_EVENT_LONG:
+case PB_EVENT_REPEAT:
+    setpoint++;
+    show(setpoint);
+    break;
+default:
+    break;
+}
+```
+
+A `REPEAT` waits until the loop has taken every event before it, so a slow loop counts slower, and never runs ahead of what the display shows.
+
+### Debounce
+
+A contact bounces for a few ms when it closes or opens. A pin counts as changed once it has kept its new level for 20 ms, so the bounce and spikes of noise shorter than that are no press. The times of `LONG` and `REPEAT` count from the first change, so the 20 ms are not added to them.
+
+### Two buttons held together
+
+`pb_is_pressed()` tells whether a button is pressed now, after the debounce:
+
+```c
+if ((pb_read(&key_ok) == PB_EVENT_LONG) && pb_is_pressed(&key_up))
+{
+    /* OK held for its LONG, with UP held as well. */
+}
+```
+
+### With an RTOS
+
+Nothing to set. `pb_scan()` goes in an interrupt or one thread, and `pb_read()` in one thread. With FreeRTOS, CubeMX gives SysTick to the RTOS and the HAL a timer of its own, such as TIM6: call `pb_scan()` in `HAL_TIM_PeriodElapsedCallback()` in `main.c`, in its USER CODE block `Callback 1`, under `if (htim->Instance == TIM6)`.
+
 ---
 
-### 2️⃣ Callback mode  
+## 🧰 API
 
-#### Initialize with callback  
-```c
-/* Optional in all cases, Can handle beep on/off by a pin or timer */
-void pb_beep_on_cb(void)
-{
-   // turn on buzzer pin
-}
+| Function | What it does |
+|---|---|
+| `void pb_init(pb_t *handle, GPIO_TypeDef *port, uint16_t pin, GPIO_PinState pressed, uint32_t long_ms, uint32_t repeat_ms)` | Set up a button. `pressed` is the level of the pin while it is pressed |
+| `void pb_scan(pb_t *handle)` | Read the pin and keep what happened. Every 1 to 10 ms |
+| `pb_event_t pb_read(pb_t *handle)` | Take the oldest event, or `PB_EVENT_NONE` |
+| `bool pb_is_pressed(const pb_t *handle)` | Whether it is pressed now |
 
-void pb_beep_off_cb(void)
-{
-   // turn off buzzer pin
-}
+Up to 7 events wait for `pb_read()`, and one that finds no room is lost.
 
-void pb_pressed_cb(pb_evn_t evn)
-{
-}
+`pb_scan()` and `pb_read()` may run at the same time, one in an interrupt. Two `pb_scan()` of the same button may not, nor two `pb_read()`.
 
-int main(void)
-{
-    pb_init(); 
+A `NULL` pointer is a bug in the calling code: `assert_param()` stops at it, the way the HAL does. That needs **Enable Full Assert** in CubeMX (Project Manager, Code Generator), which defines `USE_FULL_ASSERT`. Turn it on while developing, and a `NULL` lands in `assert_failed()` with the file and line. Without it, nothing checks.
 
-    while (1)
-    {
-        pb_loop();
-    }
-}
+---
+
+## 🧪 Running the tests
+
+The tests run on your PC, not on hardware. They move the pins and the clock by hand: bouncing contacts, spikes, a slow loop, a call every 10 ms, an interrupt in the middle of `pb_init()`, and the clock running over its top after 49 days. You need cmake and any C compiler, nothing else: [Unity](https://github.com/ThrowTheSwitch/Unity) is vendored into `test/unity/`, so there is nothing to install.
+
+One command does everything:
+
+```bash
+python test/run_tests.py
+```
+
+It configures, builds and runs the suite, then tells you plainly whether it passed. Add `--clean` to start from an empty build folder.
+
+If you prefer doing it by hand:
+
+```bash
+cmake -S . -B build -DPB_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 ---
 
-## 🧰 API Overview  
+## ⬆️ Coming from version 1
 
-| Function | Description |
-|----------|-------------|
-| `pb_init()` | Initialize push-button driver with config and optional callback |
-| `pb_clear()` | Clear pending events |
-| `pb_read()` | Read pending button events |
-| `pb_loop()` | Retrieve event from queue and optionally call callback |
-| `pb_pressed_cb()` | Callback button events |
-| `pb_beep_on_cb()` | Callback beep on |
-| `pb_beep_off_cb()` | Callback beep off |
+| Was | Is now |
+|---|---|
+| The pins in `PB_CONFIG`, and the times, in `pb_config.h` | `pb_init()` for each button, with its pin and times |
+| A timer with Register Callbacks, which `pb_init()` started | `pb_scan()` from SysTick, any timer, or the loop |
+| `pb_read()` with a mask of buttons and a `long_press` bit | `pb_read(&button)`, one event of one button |
+| A long press at its release | `PB_EVENT_LONG` while it is still held |
+| `pb_loop()` and `pb_pressed_cb()` | `pb_read()` in the loop |
+| `pb_beep_on_cb()` and `pb_beep_off_cb()` | A beep of your own at `PB_EVENT_PRESS` |
+| Buttons let go together, in one event | `pb_is_pressed()` of each |
+| `PB_IDLE_IS_HIGH` | The `pressed` argument of `pb_init()` |
+| `pb_clear()` | `pb_init()` again |
 
----
-
-## 💖 Support  
-
-If you find this project useful, please **⭐ star** the repo and consider supporting!  
-
-- [![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=for-the-badge&logo=github)](https://github.com/NimaLTD)  
-- [![YouTube](https://img.shields.io/badge/YouTube-Subscribe-red?style=for-the-badge&logo=youtube)](https://youtube.com/@nimaltd)  
-- [![Instagram](https://img.shields.io/badge/Instagram-Follow-blue?style=for-the-badge&logo=instagram)](https://instagram.com/github.nimaltd)  
-- [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=for-the-badge&logo=linkedin)](https://linkedin.com/in/nimaltd)  
-- [![Email](https://img.shields.io/badge/Email-Contact-red?style=for-the-badge&logo=gmail)](mailto:nima.askari@gmail.com)  
-- [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-orange?style=for-the-badge&logo=ko-fi)](https://ko-fi.com/nimaltd)  
+The [changelog](CHANGELOG.md) lists what is fixed.
 
 ---
 
-## 📜 License  
+## 🛠️ Troubleshooting
 
-Licensed under the terms in the [LICENSE](./LICENSE.TXT).  
+**No event at all.** `pb_scan()` is not called, or before `pb_init()` only. Check that SysTick reaches it, with a breakpoint.
+
+**Every press is a `LONG`, or nothing comes after `PRESS`.** `pressed` is the wrong way round: the button reads pressed while nobody touches it.
+
+**Presses come by themselves.** Noise on a long wire. See [Wiring](#-wiring-and-cubemx).
+
+**A click is missed now and then.** `pb_scan()` is called from the loop, and the loop is busy for longer than a press, as with a `HAL_Delay()`. Call it from SysTick.
+
+---
+
+## 🤝 Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the style rules and how to run the tests. Nothing to sign, just open a pull request.
+
+---
+
+## 💖 Support
+
+I write these libraries in my own time and give them away, because good tools should be easy to get. If this one saved you an afternoon, there are two things that genuinely help:
+
+**⭐ Star the repo.** It costs you one click, it helps other engineers find the library, and it is the main reason I keep going.
+
+**☕ [Buy me a coffee on Ko-fi](https://ko-fi.com/nimaltd).** Any amount is a real motivation to keep writing, documenting and maintaining this work.
+
+[![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=for-the-badge&logo=github)](https://github.com/NimaLTD)
+[![YouTube](https://img.shields.io/badge/YouTube-Subscribe-red?style=for-the-badge&logo=youtube)](https://youtube.com/@nimaltd)
+[![Instagram](https://img.shields.io/badge/Instagram-Follow-purple?style=for-the-badge&logo=instagram)](https://instagram.com/github.nimaltd)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=for-the-badge&logo=linkedin)](https://linkedin.com/in/nimaltd)
+[![Email](https://img.shields.io/badge/Email-Contact-red?style=for-the-badge&logo=gmail)](mailto:nima.askari@gmail.com)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-orange?style=for-the-badge&logo=ko-fi)](https://ko-fi.com/nimaltd)
+
+---
+
+## 📜 License
+
+Apache License 2.0. See [LICENSE.md](LICENSE.md).
+
+You are free to use this in commercial and closed source products. What the license asks in return is that you keep the copyright notice and pass along the [NOTICE](NOTICE) file, so the credit travels with the code.
+
+The test folder vendors [Unity](https://github.com/ThrowTheSwitch/Unity) under its own MIT license, kept in [test/unity/LICENSE.txt](test/unity/LICENSE.txt). It is only used for testing and is not part of what you flash to a device.
