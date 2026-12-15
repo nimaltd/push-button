@@ -1,33 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
 
-# The version is written once, in libnima.yml, so there is none here.
-project(pb
-    LANGUAGES   C
-    DESCRIPTION "Push buttons on any GPIO pin, on the STM32 HAL: debounced, with long press and repeat"
-    HOMEPAGE_URL "https://github.com/nimaltd/pb")
+# For a CMake project that does not use libnima. In your CMakeLists.txt:
+#
+#   add_subdirectory(pb)
+#   target_link_libraries(${CMAKE_PROJECT_NAME} nimaltd::pb)
+#
+# INTERFACE on purpose, the same kind of target libnima writes: pb.c is
+# compiled as part of your own target, so it finds main.h and the HAL with your
+# include paths and defines. The host tests are a project of their own, in test/.
 
-option(PB_BUILD_TESTS "Build the host unit tests" OFF)
+add_library(pb_lib INTERFACE)
+add_library(nimaltd::pb ALIAS pb_lib)
 
-# pb.h includes the platform main.h, which it does not ship, for the HAL's
-# GPIO. Point PB_CONFIG_DIR at the folder holding it, normally Core/Inc in a
-# CubeMX project. The tests supply a stub instead.
-if(PB_BUILD_TESTS AND NOT DEFINED PB_CONFIG_DIR)
-    set(PB_CONFIG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/test/stub")
-endif()
-
-add_library(pb STATIC src/pb.c)
-add_library(nimaltd::pb ALIAS pb)
-
-target_include_directories(pb PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>)
-
-target_compile_features(pb PUBLIC c_std_11)
-
-if(DEFINED PB_CONFIG_DIR)
-    target_include_directories(pb PUBLIC ${PB_CONFIG_DIR})
-endif()
-
-if(PB_BUILD_TESTS)
-    enable_testing()
-    add_subdirectory(test)
-endif()
+target_sources(pb_lib INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src/pb.c)
+target_include_directories(pb_lib INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(pb_lib INTERFACE c_std_11)
