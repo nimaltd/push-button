@@ -66,7 +66,7 @@ Run the same command again. Every file is replaced, and your settings in `pb_con
 By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit:
 
 ```bash
-libnima nimaltd/pb --ref 4f52e42
+libnima nimaltd/pb --ref 35013dc
 ```
 
 ### Or copy the files in by hand
