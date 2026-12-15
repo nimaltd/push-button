@@ -11,7 +11,8 @@ Written anew. The [README](README.md) lists every old call with its new one, und
 ### Changed
 
 - **A handle for each button**, set up by `pb_init()` with its pin, the level it has
-  while pressed, and its times. There is no `pb_config.h` any more.
+  while pressed, and its times. `pb_config.h` keeps only two settings: the
+  debounce time and how many events wait, and an update keeps them.
 - **No timer of its own.** `pb_scan()` goes where you like: SysTick, any timer, or
   the loop. Version 1 took over a timer, and needed Register Callbacks for it.
 - `pb_read()` gives one event of one button, and a long press comes while the
@@ -33,8 +34,8 @@ Written anew. The [README](README.md) lists every old call with its new one, und
 
 ### Removed
 
-- `pb_config.h`, `pb_loop()`, `pb_clear()`, and the callbacks `pb_pressed_cb()`,
-  `pb_beep_on_cb()` and `pb_beep_off_cb()`.
+- `PB_CONFIG` and the times in `pb_config.h`, `pb_loop()`, `pb_clear()`, and the
+  callbacks `pb_pressed_cb()`, `pb_beep_on_cb()` and `pb_beep_off_cb()`.
 
 ### Fixed
 

@@ -41,9 +41,9 @@ stm32:
 # Every file keeps the path it has here, so src/ lands in the user's project
 # just as it sits.
 
-# There is no configuration file: pb has no settings.
 headers:
   - src/pb.h
+  - src/pb_config.h       # replaced on install, its USER CODE section kept
 sources:
   - src/pb.c
 

@@ -18,7 +18,7 @@ Each button tells you when it is pressed, clicked, held long, and held longer st
 - Buttons to ground or to the supply
 - `pb_scan()` from an interrupt and `pb_read()` from the loop, with no lock between them
 - Nothing lost while the loop is busy for a moment: events wait for it
-- No configuration file. There is nothing to set
+- Two settings, in `pb_config.h`: the debounce time and how many events wait. An update keeps them
 - Small: 370 bytes of flash, and 44 bytes of RAM for each button
 - Unit tested on every commit, and run on a real board
 
@@ -27,11 +27,11 @@ Each button tells you when it is pressed, clicked, held long, and held longer st
 ## 📁 Layout
 
 ```
-src/    pb.h, pb.c, pb_version.h
+src/    pb.h, pb.c, pb_config.h, pb_version.h
 test/   host unit tests, run on a PC
 ```
 
-Installed into a project, the code keeps its `src/` folder, with the README, changelog and licence files around it. There is no `test/`: the section below about the tests refers to this repository, not to an installed copy.
+Installed into a project, the code keeps its `src/` folder, with your `pb_config.h` beside `pb.h`, and the README, changelog and licence files around it. There is no `test/`: the section below about the tests refers to this repository, not to an installed copy.
 
 `pb_version.h` is for code that needs to know the version: `#if PB_VERSION >= PB_VERSION_OF(2, 0, 0)`, or `PB_VERSION_STRING` to print it.
 
@@ -39,7 +39,7 @@ Installed into a project, the code keeps its `src/` folder, with the README, cha
 
 ## ⚙️ Installing it
 
-[libNIMA](https://github.com/nimaltd/libNIMA) copies the library into your project and adds it to your CMake, STM32CubeIDE, Keil, IAR or Makefile project for you. Your project file is backed up first.
+[libNIMA](https://github.com/nimaltd/libNIMA) copies the library into your project, `pb_config.h` included, and adds it to your CMake, STM32CubeIDE, Keil, IAR or Makefile project for you. Your project file is backed up first.
 
 Get it once per machine from [its releases page](https://github.com/nimaltd/libNIMA/releases/latest): the installer for Windows, macOS or Linux, which puts the `libnima` command on your PATH as well.
 
@@ -61,7 +61,7 @@ Only the files the library needs are copied into your project, and the zip is le
 
 ### Updating, and pinning a version
 
-Run the same command again, and the code is replaced.
+Run the same command again. Every file is replaced, and your settings in `pb_config.h` are kept: whatever is between `USER CODE BEGIN PB_CONFIGURATION` and `USER CODE END PB_CONFIGURATION`. Anything you changed outside those lines is saved to a `.bak` file first.
 
 By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit:
 
@@ -71,7 +71,7 @@ libnima nimaltd/pb --ref 4f52e42
 
 ### Or copy the files in by hand
 
-1. Copy `src/pb.h` and `src/pb_version.h` into your project's `Core/Inc`
+1. Copy `src/pb.h`, `src/pb_config.h` and `src/pb_version.h` into your project's `Core/Inc`
 2. Copy `src/pb.c` into your project's `Core/Src`
 
 ### Or add the whole repository to a CMake build
@@ -192,7 +192,7 @@ A `REPEAT` waits until the loop has taken every event before it, so a slow loop 
 
 ### Debounce
 
-A contact bounces for a few ms when it closes or opens. A pin counts as changed once it has kept its new level for 20 ms, so the bounce and spikes of noise shorter than that are no press. The times of `LONG` and `REPEAT` count from the first change, so the 20 ms are not added to them.
+A contact bounces for a few ms when it closes or opens. A pin counts as changed once it has kept its new level for 20 ms, so the bounce and spikes of noise shorter than that are no press. A switch that bounces longer gets a bigger `PB_DEBOUNCE_MS` in `pb_config.h`. The times of `LONG` and `REPEAT` count from the first change, so the 20 ms are not added to them.
 
 ### Two buttons held together
 
@@ -220,7 +220,7 @@ Nothing to set. `pb_scan()` goes in an interrupt or one thread, and `pb_read()` 
 | `pb_event_t pb_read(pb_t *handle)` | Take the oldest event, or `PB_EVENT_NONE` |
 | `bool pb_is_pressed(const pb_t *handle)` | Whether it is pressed now |
 
-Up to 7 events wait for `pb_read()`, and one that finds no room is lost.
+Up to 7 events wait for `pb_read()`, and one that finds no room is lost. `PB_EVENTS` in `pb_config.h` sets that: 8 places, one always kept free. Each place is one byte of RAM in every `pb_t`.
 
 `pb_scan()` and `pb_read()` may run at the same time, one in an interrupt. Two `pb_scan()` of the same button may not, nor two `pb_read()`.
 
@@ -254,7 +254,7 @@ ctest --test-dir test/build --output-on-failure
 
 | Was | Is now |
 |---|---|
-| The pins in `PB_CONFIG`, and the times, in `pb_config.h` | `pb_init()` for each button, with its pin and times |
+| The pins in `PB_CONFIG`, and the times, in `pb_config.h` | `pb_init()` for each button, with its pin and times. `pb_config.h` keeps only the debounce and the event queue |
 | A timer with Register Callbacks, which `pb_init()` started | `pb_scan()` from SysTick, any timer, or the loop |
 | `pb_read()` with a mask of buttons and a `long_press` bit | `pb_read(&button)`, one event of one button |
 | A long press at its release | `PB_EVENT_LONG` while it is still held |

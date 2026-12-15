@@ -32,6 +32,7 @@
 #include <stdint.h>
 
 #include "main.h"
+#include "pb_config.h"
 #include "pb_version.h"
 
 #ifdef __cplusplus
@@ -41,15 +42,25 @@ extern "C"
 
 /*
  * ****************************************************************************************************
- * Macros
+ * Configuration checks
  * ****************************************************************************************************
 */
 
-/** How long a pin has to keep a new level before it counts, so bounce and noise are left out. */
-#define PB_DEBOUNCE_MS          20U
+/* Checked here and never in pb_config.h. The part of that file between its
+   USER CODE markers is the user's and survives every update, so a check in it
+   could be edited away, and one added later would never reach it. */
+#ifndef PB_DEBOUNCE_MS
+#error "PB_DEBOUNCE_MS is not defined. Add it to pb_config.h"
+#endif
 
-/** The events a button keeps until pb_read() takes them. One place stays free. */
-#define PB_EVENTS               8U
+/* One place is always kept free so a full queue can be told apart from an empty
+   one, so with 1 no event would ever wait. head and tail are uint8_t, so 256 is
+   the most they can count round. */
+#ifndef PB_EVENTS
+#error "PB_EVENTS is not defined. Add it to pb_config.h"
+#elif (PB_EVENTS < 2U) || (PB_EVENTS > 256U)
+#error "PB_EVENTS must be 2 to 256"
+#endif
 
 /*
  * ****************************************************************************************************
