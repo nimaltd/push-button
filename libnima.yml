@@ -8,7 +8,7 @@ name: pb
 version: 2.0.0
 version_header: src/pb_version.h
 description: Push buttons on any GPIO pin, on the STM32 HAL, debounced, with long press and repeat
-repository: https://github.com/nimaltd/pb
+repository: https://github.com/nimaltd/push-button
 license: Apache-2.0
 
 # The projects it is installed into: STM32, made by CubeMX.

@@ -1,7 +1,7 @@
 # 🔘 push-button
 
-[![CI](https://github.com/nimaltd/pb/actions/workflows/ci.yml/badge.svg)](https://github.com/nimaltd/pb/actions/workflows/ci.yml)
-[![Stars](https://img.shields.io/github/stars/nimaltd/pb?style=social)](https://github.com/nimaltd/pb)
+[![CI](https://github.com/nimaltd/push-button/actions/workflows/ci.yml/badge.svg)](https://github.com/nimaltd/push-button/actions/workflows/ci.yml)
+[![Stars](https://img.shields.io/github/stars/nimaltd/push-button?style=social)](https://github.com/nimaltd/push-button)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE.md)
 
 Push buttons on any GPIO pin, written in C for the STM32 HAL.
@@ -46,15 +46,15 @@ Get it once per machine from [its releases page](https://github.com/nimaltd/libN
 Then, from the root of your STM32 project:
 
 ```bash
-libnima nimaltd/pb
+libnima nimaltd/push-button
 ```
 
 ### From a downloaded zip
 
-Downloaded this repository with **Code**, **Download ZIP**? Give libNIMA the zip in place of `nimaltd/pb`, with no need to unpack it:
+Downloaded this repository with **Code**, **Download ZIP**? Give libNIMA the zip in place of `nimaltd/push-button`, with no need to unpack it:
 
 ```bash
-libnima D:/Downloads/pb-main.zip
+libnima D:/Downloads/push-button-main.zip
 ```
 
 Only the files the library needs are copied into your project, and the zip is left alone. An unpacked folder works the same way. [libNIMA's README](https://github.com/nimaltd/libNIMA#using-it) has every option, and how to install on a machine with no internet at all.
@@ -66,7 +66,7 @@ Run the same command again. Every file is replaced, and your settings in `pb_con
 By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit:
 
 ```bash
-libnima nimaltd/pb --ref 35013dc
+libnima nimaltd/push-button --ref 35013dc
 ```
 
 ### Or copy the files in by hand
