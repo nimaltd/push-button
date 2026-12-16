@@ -1,4 +1,4 @@
-# 🔘 pb
+# 🔘 push-button
 
 [![CI](https://github.com/nimaltd/pb/actions/workflows/ci.yml/badge.svg)](https://github.com/nimaltd/pb/actions/workflows/ci.yml)
 [![Stars](https://img.shields.io/github/stars/nimaltd/pb?style=social)](https://github.com/nimaltd/pb)
