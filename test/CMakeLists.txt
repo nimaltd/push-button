@@ -24,7 +24,7 @@ target_link_libraries(test_pb PRIVATE pb unity)
 target_include_directories(test_pb PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stub)
 
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    set(PB_WARNINGS -Wall -Wextra -Wpedantic -Werror -Wundef)
+    set(PB_WARNINGS -Wall -Wextra -Wpedantic -Werror -Wundef -Wformat -Wformat-security)
     target_compile_options(pb PRIVATE ${PB_WARNINGS})
     target_compile_options(test_pb PRIVATE ${PB_WARNINGS})
 endif()

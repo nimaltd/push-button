@@ -34,7 +34,7 @@ stm32:
   requires:
     hal: true           # HAL_GPIO_ReadPin and HAL_GetTick
     cmsis: true         # __DMB
-    rtos: none          # none, optional, any, freertos, cmsis-os2, threadx
+    rtos: optional      # works the same with no RTOS, FreeRTOS or ThreadX
     hal_modules: []     # none of its own
     c_standard: c11
 
