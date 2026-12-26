@@ -65,22 +65,22 @@ void pb_init(pb_t *handle, GPIO_TypeDef *port, uint16_t pin, GPIO_PinState press
     assert_param((pressed == GPIO_PIN_RESET) || (pressed == GPIO_PIN_SET));
 
     /* No port makes pb_scan() leave the handle alone while it is filled in. */
-    handle->port = NULL;
+    handle->priv.port = NULL;
     __DMB();
 
     /* The times and held get their values before they are read: with the first
        change of the pin, its press, and its LONG. */
-    handle->pin       = pin;
-    handle->pressed   = pressed;
-    handle->long_ms   = long_ms;
-    handle->repeat_ms = repeat_ms;
-    handle->level     = false;
-    handle->down      = false;
-    handle->head      = 0U;
-    handle->tail      = 0U;
+    handle->priv.pin       = pin;
+    handle->priv.pressed   = pressed;
+    handle->priv.long_ms   = long_ms;
+    handle->priv.repeat_ms = repeat_ms;
+    handle->priv.level     = false;
+    handle->priv.down      = false;
+    handle->priv.head      = 0U;
+    handle->priv.tail      = 0U;
 
     __DMB();
-    handle->port = port;
+    handle->priv.port = port;
 }
 
 /*****************************************************************************************************/
@@ -97,9 +97,10 @@ void pb_scan(pb_t *handle)
 {
     assert_param(handle != NULL);
 
-    if (handle->port != NULL)
+    if (handle->priv.port != NULL)
     {
-        bool       level = (HAL_GPIO_ReadPin(handle->port, handle->pin) == handle->pressed);
+        bool       level = (HAL_GPIO_ReadPin(handle->priv.port, handle->priv.pin) ==
+                            handle->priv.pressed);
         pb_event_t event = pb_next(handle, level, HAL_GetTick());
 
         if (event != PB_EVENT_NONE)
@@ -127,15 +128,15 @@ pb_event_t pb_read(pb_t *handle)
 
     assert_param(handle != NULL);
 
-    tail = handle->tail;
+    tail = handle->priv.tail;
 
-    if (tail != handle->head)
+    if (tail != handle->priv.head)
     {
         /* The event is read only after head said it is there. */
         __DMB();
-        event = (pb_event_t)handle->events[tail];
+        event = (pb_event_t)handle->priv.events[tail];
         __DMB();
-        handle->tail = (uint8_t)((tail + 1U) % PB_EVENTS);
+        handle->priv.tail = (uint8_t)((tail + 1U) % PB_EVENTS);
     }
 
     return event;
@@ -155,7 +156,7 @@ bool pb_is_pressed(const pb_t *handle)
 {
     assert_param(handle != NULL);
 
-    return handle->down;
+    return handle->priv.down;
 }
 
 /*
@@ -177,24 +178,24 @@ static pb_event_t pb_next(pb_t *handle, bool level, uint32_t now)
 {
     pb_event_t event = PB_EVENT_NONE;
 
-    if (level != handle->level)
+    if (level != handle->priv.level)
     {
-        handle->level      = level;
-        handle->changed_at = now;
+        handle->priv.level      = level;
+        handle->priv.changed_at = now;
     }
 
-    if ((level != handle->down) && ((now - handle->changed_at) >= PB_DEBOUNCE_MS))
+    if ((level != handle->priv.down) && ((now - handle->priv.changed_at) >= PB_DEBOUNCE_MS))
     {
-        handle->down = level;
+        handle->priv.down = level;
 
         if (level)
         {
             /* A press lasts from the change of the pin on, debounce included. */
-            handle->down_at = handle->changed_at;
-            handle->held    = false;
-            event           = PB_EVENT_PRESS;
+            handle->priv.down_at = handle->priv.changed_at;
+            handle->priv.held    = false;
+            event                = PB_EVENT_PRESS;
         }
-        else if (!handle->held)
+        else if (!handle->priv.held)
         {
             event = PB_EVENT_CLICK;
         }
@@ -203,22 +204,23 @@ static pb_event_t pb_next(pb_t *handle, bool level, uint32_t now)
             /* Let go after a LONG: that press has had what it means. */
         }
     }
-    else if (handle->down && handle->level && (handle->long_ms != 0U))
+    else if (handle->priv.down && handle->priv.level && (handle->priv.long_ms != 0U))
     {
-        if (!handle->held)
+        if (!handle->priv.held)
         {
-            if ((now - handle->down_at) >= handle->long_ms)
+            if ((now - handle->priv.down_at) >= handle->priv.long_ms)
             {
-                handle->held      = true;
-                handle->repeat_at = now;
-                event             = PB_EVENT_LONG;
+                handle->priv.held      = true;
+                handle->priv.repeat_at = now;
+                event                  = PB_EVENT_LONG;
             }
         }
-        else if ((handle->repeat_ms != 0U) && ((now - handle->repeat_at) >= handle->repeat_ms) &&
-                 (handle->head == handle->tail))
+        else if ((handle->priv.repeat_ms != 0U) &&
+                 ((now - handle->priv.repeat_at) >= handle->priv.repeat_ms) &&
+                 (handle->priv.head == handle->priv.tail))
         {
-            handle->repeat_at = now;
-            event             = PB_EVENT_REPEAT;
+            handle->priv.repeat_at = now;
+            event                  = PB_EVENT_REPEAT;
         }
         else
         {
@@ -245,15 +247,15 @@ static pb_event_t pb_next(pb_t *handle, bool level, uint32_t now)
  */
 static void pb_put(pb_t *handle, pb_event_t event)
 {
-    uint8_t head = handle->head;
+    uint8_t head = handle->priv.head;
     uint8_t next = (uint8_t)((head + 1U) % PB_EVENTS);
 
-    if (next != handle->tail)
+    if (next != handle->priv.tail)
     {
-        handle->events[head] = (uint8_t)event;
+        handle->priv.events[head] = (uint8_t)event;
 
         /* The event is written before head says it is there. */
         __DMB();
-        handle->head = next;
+        handle->priv.head = next;
     }
 }

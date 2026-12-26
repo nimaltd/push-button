@@ -84,24 +84,34 @@ typedef enum
 
 /*****************************************************************************************************/
 /**
+ * @brief What the library keeps for itself. Not yours to read or to change.
+ */
+typedef struct
+{
+    GPIO_TypeDef  *port;             /**< Its port. NULL until pb_init() is done.        */
+    uint16_t      pin;               /**< Its pin.                                       */
+    GPIO_PinState pressed;           /**< The level the pin has while it is pressed.     */
+    uint32_t      long_ms;           /**< When it is a LONG, 0 for never.                */
+    uint32_t      repeat_ms;         /**< Time between REPEATs, 0 for none.              */
+    uint32_t      changed_at;        /**< When the pin last changed its level.           */
+    uint32_t      down_at;           /**< When this press began.                         */
+    uint32_t      repeat_at;         /**< When the last LONG or REPEAT came.             */
+    bool          level;             /**< Pressed, as the pin read last time.            */
+    __IO bool     down;              /**< Pressed, once the pin has kept it long enough. */
+    bool          held;              /**< This press has had its LONG.                   */
+    __IO uint8_t  head;              /**< Where pb_scan() puts the next event.           */
+    __IO uint8_t  tail;              /**< Where pb_read() takes the next one from.       */
+    uint8_t       events[PB_EVENTS]; /**< The events pb_read() has not taken yet.        */
+
+} pb_priv_t;
+
+/*****************************************************************************************************/
+/**
  * @brief One button. Declare one for each and hand it to pb_init().
  */
 typedef struct
 {
-    GPIO_TypeDef  *port;              /**< Its port. NULL until pb_init() is done.          */
-    uint16_t      pin;                /**< Its pin.                                         */
-    GPIO_PinState pressed;            /**< The level the pin has while it is pressed.       */
-    uint32_t      long_ms;            /**< When it is a LONG, 0 for never.                  */
-    uint32_t      repeat_ms;          /**< Time between REPEATs, 0 for none.                */
-    uint32_t      changed_at;         /**< When the pin last changed its level.             */
-    uint32_t      down_at;            /**< When this press began.                           */
-    uint32_t      repeat_at;          /**< When the last LONG or REPEAT came.               */
-    bool          level;              /**< Pressed, as the pin read last time.              */
-    __IO bool     down;               /**< Pressed, once the pin has kept it long enough.   */
-    bool          held;               /**< This press has had its LONG.                     */
-    __IO uint8_t  head;               /**< Where pb_scan() puts the next event.             */
-    __IO uint8_t  tail;               /**< Where pb_read() takes the next one from.         */
-    uint8_t       events[PB_EVENTS];  /**< The events pb_read() has not taken yet.          */
+    pb_priv_t priv; /**< The library's own. */
 
 } pb_t;
 

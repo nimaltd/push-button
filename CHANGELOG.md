@@ -17,6 +17,7 @@ Written anew. The [README](README.md) lists every old call with its new one, und
   the loop. Version 1 took over a timer, and needed Register Callbacks for it.
 - `pb_read()` gives one event of one button, and a long press comes while the
   button is still held, not at its release.
+- Everything in a `pb_t` is the library's own, and is in its member `priv` now.
 - The licence is Apache 2.0. It was GPL or commercial.
 - **The `CMakeLists.txt` at the top is for your project only**, an INTERFACE
   target like the one libnima writes, so `add_subdirectory()` and one
