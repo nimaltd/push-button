@@ -13,8 +13,10 @@ Written anew. The [README](README.md) lists every old call with its new one, und
 - **A handle for each button**, set up by `pb_init()` with its pin, the level it has
   while pressed, and its times. `pb_config.h` keeps only two settings: the
   debounce time and how many events wait, and an update keeps them.
-- **No timer of its own.** `pb_scan()` goes where you like: SysTick, any timer, or
-  the loop. Version 1 took over a timer, and needed Register Callbacks for it.
+- **No timer of its own.** `pb_scan()` goes in the loop, or in the interrupt of a
+  timer you choose for a loop that is busy for long. Version 1 took over a timer, and
+  needed Register Callbacks for it. The README said SysTick at first. Move it out of
+  there: that is the clock of the HAL and the RTOS.
 - `pb_read()` gives one event of one button, and a long press comes while the
   button is still held, not at its release.
 - Everything in a `pb_t` is the library's own, and is in its member `priv` now.

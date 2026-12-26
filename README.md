@@ -6,7 +6,7 @@
 
 Push buttons on any GPIO pin, written in C for the STM32 HAL.
 
-Each button tells you when it is pressed, clicked, held long, and held longer still, with the bounce of its contact left out. It needs no timer of its own: SysTick, which every HAL project has, can look at the pins. It works on any STM32 family, bare metal or with any RTOS.
+Each button tells you when it is pressed, clicked, held long, and held longer still, with the bounce of its contact left out. It needs no timer and no interrupt: the main loop looks at the pins as it comes round. It works on any STM32 family, bare metal or with any RTOS.
 
 ---
 
@@ -16,8 +16,8 @@ Each button tells you when it is pressed, clicked, held long, and held longer st
 - Debounced by time, so a bouncing contact and a spike of noise are no press
 - The times of `LONG` and `REPEAT` for each button, as you need them
 - Buttons to ground or to the supply
-- `pb_scan()` from an interrupt and `pb_read()` from the loop, with no lock between them
-- Nothing lost while the loop is busy for a moment: events wait for it
+- `pb_scan()` and `pb_read()` in the loop, and nothing else to set up
+- For a loop that is busy for long, `pb_scan()` in the interrupt of any timer, with no lock between the two. Events wait for the loop
 - Two settings, in `pb_config.h`: the debounce time and how many events wait. An update keeps them
 - Small: 370 bytes of flash, and 44 bytes of RAM for each button
 - Unit tested on every commit, and run on a real board
@@ -115,6 +115,8 @@ int main(void)
 
     while (1)
     {
+        pb_scan(&key_ok);
+
         switch (pb_read(&key_ok))
         {
         case PB_EVENT_CLICK:
@@ -130,31 +132,33 @@ int main(void)
 }
 ```
 
-Then something has to look at the pin every 1 to 10 ms, with `pb_scan()`. SysTick does it every 1 ms in any HAL project. In `stm32xxxx_it.c`, which CubeMX makes:
+`pb_scan()` looks at the pin, and `pb_read()` takes what it saw. Together in the loop they need no timer and no interrupt. The loop has to come round every 10 ms or so: a press that begins and ends while it is busy elsewhere is not seen.
+
+### A loop that is busy for longer
+
+With a `HAL_Delay(500)` in the loop, or a slow display, let a timer look at the pins. Any will do, TIM6 for one. In CubeMX, tick **Activated**, set **Prescaler** to the timer's clock in MHz less 1, `48-1` at 48 MHz, and **Counter Period** to `10000-1`, which is 10 ms. Then turn its interrupt on under **NVIC Settings**.
+
+Start it after `pb_init()`:
 
 ```c
-/* USER CODE BEGIN Includes */
-#include "pb.h"
-extern pb_t key_ok;
-/* USER CODE END Includes */
+HAL_TIM_Base_Start_IT(&htim6);
+```
 
-/* ... */
+And move `pb_scan()` from the loop to its interrupt:
 
-void SysTick_Handler(void)
+```c
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
-  /* USER CODE BEGIN SysTick_IRQn 0 */
-
-  /* USER CODE END SysTick_IRQn 0 */
-  HAL_IncTick();
-  /* USER CODE BEGIN SysTick_IRQn 1 */
-  pb_scan(&key_ok);
-  /* USER CODE END SysTick_IRQn 1 */
+    if (htim == &htim6)
+    {
+        pb_scan(&key_ok);
+    }
 }
 ```
 
-It may come before `pb_init()`, as SysTick starts in `HAL_Init()`: a global `pb_t` that is not set up yet is left alone.
+Every press is seen now, whatever the loop does, and its events wait until `pb_read()` comes by.
 
-A timer interrupt does as well, or the loop itself, with `pb_scan(&key_ok)` right before `pb_read(&key_ok)`. In the loop, no event is lost while it is busy, but a press that ends while it is busy for longer than a press lasts is: the loop has to come by every 10 ms. An interrupt sees every press, whatever the loop does.
+Leave SysTick alone. It is the clock of the HAL, and of the RTOS if there is one, and what is put there holds both up.
 
 ### The events
 
@@ -207,7 +211,7 @@ if ((pb_read(&key_ok) == PB_EVENT_LONG) && pb_is_pressed(&key_up))
 
 ### With an RTOS
 
-Nothing to set. `pb_scan()` goes in an interrupt or one thread, and `pb_read()` in one thread. With FreeRTOS, CubeMX gives SysTick to the RTOS and the HAL a timer of its own, such as TIM6: call `pb_scan()` in `HAL_TIM_PeriodElapsedCallback()` in `main.c`, in its USER CODE block `Callback 1`, under `if (htim->Instance == TIM6)`.
+Nothing to set. One thread calls `pb_scan()` and `pb_read()` and then sleeps for 10 ms, with FreeRTOS by `vTaskDelay(pdMS_TO_TICKS(10))`. Each of the two has one caller for a button, and they may be two threads.
 
 ---
 
@@ -255,7 +259,7 @@ ctest --test-dir test/build --output-on-failure
 | Was | Is now |
 |---|---|
 | The pins in `PB_CONFIG`, and the times, in `pb_config.h` | `pb_init()` for each button, with its pin and times. `pb_config.h` keeps only the debounce and the event queue |
-| A timer with Register Callbacks, which `pb_init()` started | `pb_scan()` from SysTick, any timer, or the loop |
+| A timer with Register Callbacks, which `pb_init()` started | `pb_scan()` in the loop, or in the interrupt of a timer you choose |
 | `pb_read()` with a mask of buttons and a `long_press` bit | `pb_read(&button)`, one event of one button |
 | A long press at its release | `PB_EVENT_LONG` while it is still held |
 | `pb_loop()` and `pb_pressed_cb()` | `pb_read()` in the loop |
@@ -270,13 +274,13 @@ The [changelog](CHANGELOG.md) lists what is fixed.
 
 ## 🛠️ Troubleshooting
 
-**No event at all.** `pb_scan()` is not called, or before `pb_init()` only. Check that SysTick reaches it, with a breakpoint.
+**No event at all.** `pb_scan()` is not called, or before `pb_init()` only. Check with a breakpoint that the loop, or the timer, reaches it.
 
 **Every press is a `LONG`, or nothing comes after `PRESS`.** `pressed` is the wrong way round: the button reads pressed while nobody touches it.
 
 **Presses come by themselves.** Noise on a long wire. See [Wiring](#-wiring-and-cubemx).
 
-**A click is missed now and then.** `pb_scan()` is called from the loop, and the loop is busy for longer than a press, as with a `HAL_Delay()`. Call it from SysTick.
+**A click is missed now and then.** `pb_scan()` is called from the loop, and the loop is busy for longer than a press, as with a `HAL_Delay()`. Let [a timer](#a-loop-that-is-busy-for-longer) call it.
 
 ---
 

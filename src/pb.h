@@ -15,8 +15,8 @@
  *              See LICENSE.md in the project root for the full license text.
  *
  * @note        pb_scan() and pb_read() may run in two places at once: pb_scan()
- *              in an interrupt, such as SysTick or a timer, and pb_read() in the
- *              main loop or one thread. Each of them has one caller for a button.
+ *              in the interrupt of a timer, and pb_read() in the main loop or one
+ *              thread. Each of them has one caller for a button.
  */
 
 #ifndef PB_H
